@@ -35,14 +35,14 @@
     const panel=$('#audience');
     panel.hidden=!visible;
     if(!visible)return;
-    const key=JSON.stringify([names,ownName]);
+    const key=JSON.stringify([names,ownName,state?.hostName]);
     if(panel.dataset.roster===key)return;
     panel.dataset.roster=key;
     $('#audienceCount').textContent=names.length+'명';
     const list=$('#audienceList');
     list.replaceChildren(...names.map(name=>{
       const item=document.createElement('li');
-      item.textContent=name+(name===ownName?' · 나':'');
+      item.textContent=name+(name===ownName?' · 나':'')+(name===state?.hostName?' · 방장':'');
       return item;
     }));
   }
@@ -51,7 +51,7 @@
     if(data.unchanged){
       if(state && Array.isArray(data.spectators) && data.spectators.join('\n')!==(state.spectators ?? []).join('\n')){
         state.spectators=data.spectators;
-        showAudience(data.spectators,state.spectatorName,!state.aiTable && state.phase!=='lobby');
+        showAudience(data.spectators,state.spectatorName,!state.aiTable);
       }
       if(!document.hidden)catchUp=false;return;
     }
@@ -64,15 +64,17 @@
     if(state?.queuePosition && !data.queuePosition)
       say(data.spectator?'게임이 시작되어 관전석으로 이동했습니다.':'자리가 생겨 플레이어로 합류했습니다.');
     state=data;
-    showAudience(data.spectators ?? [],data.spectatorName,!data.aiTable && data.phase!=='lobby');
+    showAudience(data.spectators ?? [],data.spectatorName,!data.aiTable);
     if(data.aiTable || !Array.isArray(data.chat))roomChat.reset();
     else roomChat.show(code,'방 '+code+(data.spectatorName?' · 관전자 '+data.spectatorName:''),data.chat);
     $('#modeLabel').textContent=data.aiTable?'AI 대전 관전':data.queuePosition?'참가 대기 중':data.spectator?'친구 대전 관전':'친구 대전';
     $('#roomInfo').hidden=!!data.aiTable;
     $('#newMatch').hidden=data.phase==='lobby';
-    $('#manageRoom').hidden=data.id==null || data.id!==(data.hostId ?? 0);
+    $('#manageRoom').hidden=!data.isHost;
+    $('#spectateRoom').hidden=!data.isHost || !!data.spectator;
+    $('#modeLabel').textContent += data.isHost && data.spectator ? ' · 방장' : '';
     $('#manageRoom').disabled=!data.manageable?.length;
-    $('#leaveRoom').hidden=data.phase==='lobby';
+    $('#leaveRoom').hidden=data.phase==='lobby' && !data.spectator;
     $('#exitWatch').hidden=!data.aiTable;
     $('#exitWatch').href=data.aiTable?'/':'/friends.html'; $('#entry').hidden=true; $('#match').hidden=false; $('#codeText').textContent=code;
     if(gameChanged){
@@ -174,7 +176,7 @@
     if(s.spectator){
       const headings={select:'카드와 칩을 고르는 중',chips:'색깔 칩 공개',cards:'숫자 카드 공개',
         roundEnd:s.round+'라운드 종료',resolve:s.turn?esc(s.players[s.turn.id].name)+'님의 배치 차례':''};
-      return '<div class="phaseTitle">'+headings[s.phase]+'</div>'+moves(s);
+      return '<div class="phaseTitle">'+headings[s.phase]+'</div>'+moves(s)+(s.isHost && ['chips','cards','roundEnd'].includes(s.phase)?btn('advance',s.phase==='chips'?'숫자 공개':s.phase==='cards'?'배치 시작':(s.round+1)+'라운드 시작'):'');
     }
     if(s.phase==='select')return s.mine?'<div class="phaseTitle">선택을 확정했습니다</div><p>내 선택은 '+s.mine.value+' · '+colors[s.mine.color]+'입니다. 다른 참가자의 제출을 기다립니다.</p>':'<div class="phaseTitle">카드 한 장과 칩 한 개를 고르세요.</div><p>모두가 확정하면 색깔 칩부터 공개합니다.</p>';
     if(s.phase==='chips'||s.phase==='cards')return '<div class="phaseTitle">'+(s.phase==='chips'?'색깔 칩 공개':'배치 순서')+'</div>'+moves(s)+btn('advance',s.phase==='chips'?'숫자 공개':'배치 시작');
@@ -193,7 +195,7 @@
   function lobby(s) {
     const humans=s.players.length, size=s.capacity ?? 10;
     const waiting=s.waiting ?? [];
-    const isHost=s.id===(s.hostId ?? 0);
+    const isHost=s.isHost;
     const options=Array.from({length:9},(_,index)=>{
       const n=index+2;
       return '<option value="'+n+'" '+(n===size?'selected ':'')+(n<humans?'disabled':'')+'>'+n+'명</option>';
@@ -222,7 +224,7 @@
       let rank=0;
       content='<div class="lobby">'+s.ranking.map((p,i,all)=>{if(!i||p.score!==all[i-1].score||p.last!==all[i-1].last)rank=i+1;
         return '<div class="rankLine"><strong>'+rank+'위</strong>'+esc(s.players[p.id].name)+traitBadge(s.players[p.id])+(p.id===s.id?' · 나':'')+'<b>'+p.score+'점</b></div>';}).join('')+
-        '<div class="controls">'+(s.spectator?'':s.id===(s.hostId ?? 0)?btn('rematch',s.players.some(p=>p.rosterId)?'AI 재추첨하고 다시 하기':'같은 멤버로 다시 하기'):'방장이 재대결을 시작할 수 있습니다.')+(s.spectator?'':btn('home','다른 방으로','quiet'))+'</div></div>';
+        '<div class="controls">'+(s.isHost?btn('rematch',s.players.some(p=>p.rosterId)?'AI 재추첨하고 다시 하기':'같은 멤버로 다시 하기'):'방장이 재대결을 시작할 수 있습니다.')+(s.spectator?'':btn('home','다른 방으로','quiet'))+'</div></div>';
     } else {
       const logs=[...s.events].reverse().concat([...s.previous].reverse());
       content='<div class="layout"><section><div class="table"><div class="tableTop">라운드 '+s.round+' / 14 <span class="badge">선 · '+esc(s.players[s.leader].name)+'</span></div>'+piles(s,event,landed)+'<div class="stage">'+stage(s,event,landed)+'</div></div>'+
@@ -232,7 +234,7 @@
     if(busy)$('#board').querySelectorAll('button,select').forEach(b=>{b.disabled=true;});
   }
   async function act(action,details={}) {
-    if(busy || !state || (playback.active() && !['leave','kick','restart'].includes(action)) || (state.spectator && (action!=='leave' || state.aiTable)))return;
+    if(busy || !state || (playback.active() && !['leave','kick','restart','spectate'].includes(action)) || (state.spectator && (state.aiTable || (action!=='leave' && !(state.isHost && ['start','rematch','restart','resize','kick','advance'].includes(action))))))return;
     if(action==='home'){openRoomAction('leave');return;}
     const extra={...selected,...details};busy=true;clearTimeout(timer);render();say('');
     try {
@@ -291,7 +293,7 @@
   }
   function openRoomAction(action) {
     if (!state || busy || state.aiTable) return;
-    const host = state.id != null && state.id === (state.hostId ?? 0);
+    const host = state.isHost;
     const active = state.phase !== 'lobby' && state.phase !== 'finished';
     const dialog = $('#roomActionDialog'), confirm = $('#confirmRoomAction');
     const target = $('#kickTarget');
@@ -306,9 +308,13 @@
       $('#roomActionTitle').textContent = '참가자 강퇴';
       $('#roomActionNote').textContent = active ? '강퇴된 플레이어의 자리는 AI가 이어받습니다. 강퇴된 참가자는 같은 브라우저로 이 방에 다시 입장할 수 없습니다.' : '강퇴된 참가자는 같은 브라우저로 이 방에 다시 입장할 수 없습니다.';
       confirm.textContent = '선택한 참가자 강퇴';
+    } else if (action === 'spectate') {
+      $('#roomActionTitle').textContent = '관전자로 전환할까요?';
+      $('#roomActionNote').textContent = (state.phase==='lobby' ? '플레이어 자리를 비우고 관전석으로 이동합니다. ' : 'AI가 내 카드와 벌점을 이어받습니다. ')+ '방장 권한은 유지되어 게임 시작과 새 게임, 강퇴 관리를 할 수 있습니다.';
+      confirm.textContent = '관전자로 전환';
     } else if (action === 'leave') {
       $('#roomActionTitle').textContent = '방에서 나갈까요?';
-      const others = state.players.some((p,i) => i!==state.id && !p.rosterId && !p.autoplay);
+      const others = state.players.some((p,i) => i!==state.id && !p.rosterId && !p.autoplay) || state.spectators?.some(name=>name!==state.spectatorName);
       $('#roomActionNote').textContent = state.spectator ? '관전을 종료하고 친구 대전 첫 화면으로 돌아갑니다.'
         : !others ? '마지막 플레이어가 나가면 방이 종료됩니다.'
         : (active ? 'AI가 내 카드와 벌점을 이어받아 플레이합니다. ' : '')+(host ? '남은 플레이어에게 방장을 넘깁니다.' : '친구 대전 첫 화면으로 돌아갑니다.');
@@ -321,6 +327,7 @@
     confirm.disabled = action === 'kick';
     dialog.showModal();
   }
+  $('#spectateRoom').onclick=()=>openRoomAction('spectate');
   $('#newMatch').onclick=()=>openRoomAction('restart');
   $('#manageRoom').onclick=()=>openRoomAction('kick');
   $('#leaveRoom').onclick=()=>openRoomAction('leave');

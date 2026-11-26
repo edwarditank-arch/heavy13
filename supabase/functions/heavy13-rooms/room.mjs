@@ -21,6 +21,7 @@ function fillOpenSeats(room) {
   const available = (room.capacity ?? 10) - room.seats.length;
   if (available > 0 && room.waiting?.length) room.seats.push(...room.waiting.splice(0, available));
 }
+function hostIdentity(room) { return room.hostIdentity ?? room.seats[room.hostId ?? 0]?.identity; }
 // Polls renew a spectator lease at most once a minute. A closed tab drops out of the visible roster.
 export function activeAudience(room, now = Date.now()) {
   return (room.spectators ?? []).filter(person => now - person.seenAt < 180000).map(person => person.name);
@@ -56,7 +57,9 @@ export function view(G, room, id, revision, identity) {
   const waiter = spectator ? room.waiting?.find(person => person.identity === identity) : null;
   const viewer = spectator ? watcher ?? waiter : room.seats[id];
   const out = { revision, hostId: room.hostId ?? 0, gameRevision: room.gameRevision ?? revision, id, players, spectators:activeAudience(room), capacity: room.capacity ?? null, phase: g?.phase ?? 'lobby' };
-  if (id === out.hostId) {
+  out.isHost = !!viewer?.identity && viewer.identity === hostIdentity(room);
+  out.hostName = [...room.seats, ...(room.spectators ?? [])].find(p => p.identity === hostIdentity(room))?.name;
+  if (out.isHost) {
     out.manageable = [];
     for (const [role, list] of [['플레이어',room.seats], ['대기',room.waiting ?? []], ['관전',room.spectators ?? []]]) {
       for (const person of list) {
@@ -126,7 +129,7 @@ function revealWhenReady(G, room) {
 
 function removeMember(G, room, person, kicked) {
   const id = room.seats.indexOf(person);
-  const host = room.seats[room.hostId ?? 0];
+  const owner = hostIdentity(room);
   const g = room.game;
   let notice = person.name + (kicked ? '님이 강퇴되었습니다.' : '님이 나갔습니다.');
   if (id < 0) {
@@ -140,15 +143,20 @@ function removeMember(G, room, person, kicked) {
       room.seats.splice(id, 1);
       fillOpenSeats(room);
     }
-    room.hostId = person === host ? room.seats.findIndex(p => p.identity) : room.seats.indexOf(host);
-    room.closed = room.hostId < 0;
-    if (!room.closed && person === host) notice += ' 새 방장은 ' + room.seats[room.hostId].name + '님입니다.';
+    room.hostId = room.seats.findIndex(p => p.identity === owner);
+    room.closed = false;
     if (!room.closed && g?.phase === 'select' && !room.pending[id]) {
       room.pending[id] = G.choose(g, id, {samples:8});
       revealWhenReady(G, room);
     }
     if (!room.closed && g?.phase === 'resolve') playBotTurns(G, room);
   }
+  const remaining = [...room.seats, ...(room.waiting ?? []), ...(room.spectators ?? [])];
+  const nextHost = remaining.find(p => p.identity === owner) ?? remaining.find(p => p.identity);
+  room.hostIdentity = nextHost?.identity;
+  room.hostId = nextHost ? room.seats.indexOf(nextHost) : -1;
+  room.closed = !nextHost;
+  if (nextHost && person.identity === owner) notice += ' 새 방장은 ' + nextHost.name + '님입니다.';
   if (kicked) (room.kicked ??= []).push(person.identity);
   appendChat(room, {name:'방 알림'}, notice, undefined, 'system');
 }
@@ -177,6 +185,23 @@ export function apply(G, room, identity, input, revision) {
   }
   const member=id>=0 ? room.seats[id] : queued>=0 ? room.waiting[queued] : watcher;
   requireThat(member,'닉네임으로 방에 입장해 주세요.',403);
+  const isHost = identity === hostIdentity(room);
+  if (action === 'spectate') {
+    requireThat(isHost, '방장만 관전으로 전환할 수 있습니다.', 403);
+    if (watcher) return false;
+    requireThat(id >= 0, '플레이어 자리에서 전환해 주세요.', 409);
+    room.hostIdentity = identity;
+    if (g) room.seats[id] = {name:member.name, autoplay:true};
+    else { room.seats.splice(id,1); fillOpenSeats(room); }
+    room.hostId = -1;
+    admitSpectator(room,{...member,chatFrom:0});
+    if (g?.phase === 'select' && !room.pending[id]) {
+      room.pending[id] = G.choose(g,id,{samples:8});
+      revealWhenReady(G,room);
+    }
+    if (g?.phase === 'resolve') playBotTurns(G,room);
+    return true;
+  }
   if(action==='join' || action==='read' || action==='watch'){
     if(watcher && Date.now()-watcher.seenAt>=60000){watcher.seenAt=Date.now();return true;}
     // Supply the admission boundary for waiters carried over from an earlier version.
@@ -193,11 +218,11 @@ export function apply(G, room, identity, input, revision) {
     if(watcher && sent)watcher.seenAt=Date.now();
     return sent;
   }
-  requireThat(id>=0,'플레이어만 게임을 진행할 수 있습니다.',403);
+  requireThat(id>=0 || (isHost && ['kick','resize','start','rematch','restart','advance'].includes(action)),'플레이어만 게임을 진행할 수 있습니다.',403);
   // Chat writes advance the storage revision without invalidating game decisions.
   const currentTurn = Number.isInteger(input.revision) && input.revision >= (room.gameRevision ?? revision) && input.revision <= revision;
   if (action === 'kick') {
-    requireThat(id === (room.hostId ?? 0), '방장만 강퇴할 수 있습니다.', 403);
+    requireThat(isHost, '방장만 강퇴할 수 있습니다.', 403);
     const person = [...room.seats, ...(room.waiting ?? []), ...watchers]
       .find(p => p.identity && p.identity.slice(0,24) === input.target);
     requireThat(person, '이미 방을 나간 참가자입니다.', 409);
@@ -206,7 +231,7 @@ export function apply(G, room, identity, input, revision) {
     return true;
   }
   if (action === 'resize') {
-    requireThat(id === (room.hostId ?? 0), '방장만 정원을 변경할 수 있습니다.', 403);
+    requireThat(isHost, '방장만 정원을 변경할 수 있습니다.', 403);
     requireThat(!g, '게임 시작 전에만 정원을 변경할 수 있습니다.', 409);
     validateCapacity(input.capacity);
     requireThat(input.capacity >= room.seats.length, '참가 중인 플레이어 수보다 정원을 줄일 수 없습니다.', 409);
@@ -216,7 +241,7 @@ export function apply(G, room, identity, input, revision) {
     return true;
   }
   if (['start','rematch','restart'].includes(action)) {
-    requireThat(id === (room.hostId ?? 0), '방장만 시작할 수 있습니다.', 403);
+    requireThat(isHost, '방장만 시작할 수 있습니다.', 403);
     if (action === 'restart') {
       requireThat(g && input.matchRevision === (g.startedRevision ?? 0), '이미 새 게임이 시작되었습니다.', 409);
     } else {
@@ -227,7 +252,8 @@ export function apply(G, room, identity, input, revision) {
     requireThat(size >= 2, '두 명 이상 모이면 시작할 수 있습니다.');
     room.game = G.createMatch(humans.map(seat => seat.name), size - humans.length);
     room.game.startedRevision = revision + 1;
-    const host = room.seats[id];
+    const host = member;
+    room.hostIdentity = identity;
     const seats = G.shuffle(room.game.players.map((player, index) => ({
       player, seat: humans[index] ?? {name: player.name, rosterId: player.rosterId}
     })));
@@ -238,6 +264,7 @@ export function apply(G, room, identity, input, revision) {
     room.waiting = [];
     room.pending = {};
     submitBots(G, room);
+    revealWhenReady(G, room);
     if (g) appendChat(room, {name:'방 알림'}, '방장이 새 게임을 시작했습니다.', undefined, 'system');
     return true;
   }
@@ -263,6 +290,7 @@ export function apply(G, room, identity, input, revision) {
     if (g.phase === 'roundEnd') {
       G.next(g);
       submitBots(G, room);
+      revealWhenReady(G, room);
     } else G.reveal(g);
   } else if (action === 'place' || action === 'pass') {
     requireThat(g.phase === 'resolve' && G.current(g).id === id, '내 차례에 배치할 수 있습니다.', 403);

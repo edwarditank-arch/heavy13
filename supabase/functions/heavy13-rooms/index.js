@@ -38,8 +38,8 @@ Deno.serve(async req => {
       const {payload,revision}=rows[0];
       const seat=payload.seats.findIndex(p=>p.identity===identity);
       if(b.action==='create') {
-        if(seat!==(payload.hostId ?? 0) || payload.closed) throw new RoomError('방 코드가 겹쳤습니다. 다시 시도해 주세요.',409);
-        return reply(view(G,payload,seat,revision));
+        if(identity!==(payload.hostIdentity ?? payload.seats[payload.hostId ?? 0]?.identity) || payload.closed) throw new RoomError('방 코드가 겹쳤습니다. 다시 시도해 주세요.',409);
+        return reply(view(G,payload,seat<0?null:seat,revision,identity));
       }
       const changed=apply(G,payload,identity,b,revision);
       if(changed) {
