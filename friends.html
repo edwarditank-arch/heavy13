@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#202b40"><meta name="referrer" content="same-origin">
   <title>친구 대전 · 무거운 13</title>
-  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/friends.css?v=roomactions1"><link rel="stylesheet" href="/board.css">
-  <script defer src="/engine.js?v=penalty2"></script><script defer src="/board.js?v=motion1"></script><script defer src="/chat-panel.js?v=roomactions1"></script><script defer src="/ai-watch.js"></script><script defer src="/room-playback.js?v=seats1"></script><script defer src="/friends.js?v=roomactions1"></script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/friends.css?v=roomqr1"><link rel="stylesheet" href="/board.css">
+  <script defer src="/engine.js?v=penalty2"></script><script defer src="/board.js?v=motion1"></script><script defer src="/chat-panel.js?v=roomactions1"></script><script defer src="/ai-watch.js"></script><script defer src="/room-playback.js?v=seats1"></script><script defer src="/vendor/qrcode.js?v=1.4.4"></script><script defer src="/friends.js?v=roomqr1"></script>
 </head>
 <body class="friends">
   <header><a class="brand" href="/"><span class="brandmark">13</span><span>무거운 13<small>HEAVY THIRTEEN</small></span></a>
@@ -26,7 +26,7 @@
     <div role="status" id="notice"></div>
     <section id="match" hidden>
       <div class="onlineHeading"><div><div class="eyebrow" id="modeLabel">친구 대전</div><h1 id="title">대기실</h1></div>
-        <div class="roomInfo" id="roomInfo"><span>방 코드</span><strong id="codeText"></strong><button id="copy" class="quiet">초대 링크 복사</button>
+        <div class="roomInfo" id="roomInfo"><span>방 코드</span><strong id="codeText"></strong><button id="copy" class="quiet">초대 링크 복사</button><button id="showRoomQr" class="quiet" aria-haspopup="dialog" aria-controls="roomQrDialog">QR 생성하기</button>
           <button id="newMatch" class="secondary" hidden>새 게임</button><button id="manageRoom" class="quiet" hidden>강퇴 관리</button>
           <button id="leaveRoom" class="quiet" hidden>나가기</button></div>
         <div class="watchTools" id="aiWatchTools" hidden><button id="pauseWatch" class="secondary">일시정지</button><button id="stepWatch" class="quiet" hidden>한 수 진행</button><button id="againWatch" class="primary" hidden>새 대전 관전</button></div>
@@ -40,6 +40,13 @@
     </section>
   </main>
   <footer>데블스 플랜: 데드 어게인 · 감옥매치 비공식 연습 게임</footer>
+  <dialog id="roomQrDialog" aria-labelledby="roomQrTitle" aria-describedby="roomQrNote">
+    <div class="roomQrHeading"><h2 id="roomQrTitle">방 초대 QR</h2><button id="closeRoomQr" class="quiet" type="button" autofocus>닫기</button></div>
+    <p id="roomQrNote">휴대폰 카메라로 스캔하면 이 방에 입장할 수 있어요.</p>
+    <div id="roomQrImage"></div>
+    <p class="roomQrCode">방 코드 <strong id="roomQrCode"></strong></p>
+    <p id="roomQrUrl"></p>
+  </dialog>
   <dialog id="roomActionDialog" aria-labelledby="roomActionTitle" aria-describedby="roomActionNote">
     <h2 id="roomActionTitle"></h2><p id="roomActionNote"></p>
     <label id="kickLabel" for="kickTarget" hidden>강퇴할 참가자 <select id="kickTarget"></select></label>

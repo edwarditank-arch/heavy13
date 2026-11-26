@@ -101,6 +101,7 @@
   }
   function toEntry() {
     if($('#roomActionDialog').open)$('#roomActionDialog').close();
+    if($('#roomQrDialog').open)$('#roomQrDialog').close();
     playback.cancel();catchUp=false;
     roomChat.reset();clearTimeout(timer);state=null;code='';token='';selected={};disconnected=false;
     history.replaceState(null,'',location.pathname);$('#entry').hidden=false;$('#match').hidden=true;
@@ -266,10 +267,27 @@
   });
   $('#roomCode').addEventListener('input',e=>{e.target.value=e.target.value.trim().toUpperCase();});
   $('#resume').onclick=()=>enter('read',read(recentKey));
-  async function copyInvite(){
+  function inviteUrl(){
     const link=new URL(location.pathname,location.origin);link.searchParams.set('room',code);
-    try{await navigator.clipboard.writeText(link.href);say('초대 링크를 복사했습니다. 친구에게 보내세요.');}
-    catch{say('초대 링크 '+link.href);}
+    return link.href;
+  }
+  async function copyInvite(){
+    const link=inviteUrl();
+    try{await navigator.clipboard.writeText(link);say('초대 링크를 복사했습니다. 친구에게 보내세요.');}
+    catch{say('초대 링크 '+link);}
+  }
+  function showRoomQr(){
+    if(!state || state.aiTable || !validCode.test(code))return;
+    try{
+      const link=inviteUrl(), qr=qrcode(0,'M');
+      qr.addData(link);qr.make();
+      $('#roomQrImage').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true,title:'방 '+code+' 초대 QR코드'});
+      $('#roomQrCode').textContent=code;
+      $('#roomQrUrl').textContent=link;
+      if(!$('#roomQrDialog').open)$('#roomQrDialog').showModal();
+    }catch{
+      say('QR을 만들지 못했습니다. 초대 링크를 복사하거나 새로고침 후 다시 시도해 주세요.');
+    }
   }
   function openRoomAction(action) {
     if (!state || busy || state.aiTable) return;
@@ -317,6 +335,16 @@
     act(action,details);
   };
   $('#copy').onclick=copyInvite;
+  $('#showRoomQr').onclick=showRoomQr;
+  $('#closeRoomQr').onclick=()=>$('#roomQrDialog').close();
+  $('#roomQrDialog').addEventListener('click',event=>{
+    if(event.target!==event.currentTarget)return;
+    const bounds=event.currentTarget.getBoundingClientRect();
+    if(event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom)event.currentTarget.close();
+  });
+  $('#roomQrDialog').addEventListener('close',()=>{
+    $('#roomQrImage').replaceChildren();$('#roomQrCode').textContent='';$('#roomQrUrl').textContent='';
+  });
   $('#exitWatch').onclick=event=>{
     if(state?.spectatorName){event.preventDefault();act('leave');}
   };

@@ -107,3 +107,18 @@ body:has(#soloDock:not([hidden])){padding-bottom:60px}
 #audienceList li,.chatMeta .audienceRole {padding:2px 7px;background:#e5eced;color:#304c55;border-radius:12px;font-size:12px;overflow-wrap:anywhere;}
 .chatMeta .audienceRole {font-size:10px;}
 .chatMessage.chatArrival {display:block;color:#536169;font-size:12px;text-align:center;overflow-wrap:anywhere;}
+
+#roomQrDialog {width:max-content;max-width:calc(100vw - 24px);padding:24px;color:var(--ink);}
+.roomQrHeading {display:flex;align-items:center;justify-content:space-between;gap:16px;}
+.roomQrHeading h2 {margin:0;font-size:24px;}
+.roomQrHeading button {flex-shrink:0;font-size:14px;min-height:44px;}
+#roomQrNote {margin:10px 0 16px;font-size:14px;line-height:1.6;}
+#roomQrImage {width:min(33.333vw,calc(100dvh - 240px));min-width:180px;max-width:100%;margin:auto;background:#fff;}
+#roomQrImage svg {display:block;width:100%;height:auto;}
+#roomQrDialog .roomQrCode {margin:14px 0 6px;text-align:center;font-size:14px;}
+#roomQrCode {margin-left:8px;color:var(--ink);font:700 24px var(--figures);letter-spacing:.1em;}
+#roomQrUrl {max-width:100%;margin:0;text-align:center;font-size:13px;line-height:1.5;overflow-wrap:anywhere;}
+@media(max-width:620px){
+  #roomQrDialog {width:calc(100vw - 24px);padding:18px;}
+  #roomQrImage {width:min(72vw,calc(100dvh - 220px));min-width:min(180px,100%);}
+}
