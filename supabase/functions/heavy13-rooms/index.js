@@ -22,7 +22,7 @@ Deno.serve(async req => {
     const raw=await req.text();
     if(raw.length>2048) throw new RoomError('요청이 너무 깁니다.',413);
     let b; try { b=JSON.parse(raw); } catch { throw new RoomError('잘못된 요청입니다.'); }
-    if(!b || !/^[A-HJ-NP-Z2-9]{6}$/.test(b.code) || typeof b.token!=='string' || !/^[a-f0-9]{64}$/.test(b.token)) throw new RoomError('방 코드 또는 참가 정보가 올바르지 않습니다.');
+    if(!b || typeof b.code!=='string' || !(/^[0-9]{4}$/.test(b.code) || (b.action!=='create' && /^[A-HJ-NP-Z2-9]{6}$/.test(b.code))) || typeof b.token!=='string' || !/^[a-f0-9]{64}$/.test(b.token)) throw new RoomError('방 코드 또는 참가 정보가 올바르지 않습니다.');
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(b.token));
     const identity=Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('');
     const code='code=eq.'+b.code, now=new Date().toISOString();

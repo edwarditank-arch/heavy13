@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#202b40"><meta name="referrer" content="same-origin">
   <title>친구 대전 · 무거운 13</title>
   <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/friends.css?v=spectatorhost1"><link rel="stylesheet" href="/board.css">
-  <script defer src="/engine.js?v=penalty2"></script><script defer src="/board.js?v=motion1"></script><script defer src="/chat-panel.js?v=roomactions1"></script><script defer src="/ai-watch.js"></script><script defer src="/room-playback.js?v=seats1"></script><script defer src="/vendor/qrcode.js?v=1.4.4"></script><script defer src="/friends.js?v=spectatorhost1"></script>
+  <script defer src="/engine.js?v=penalty2"></script><script defer src="/board.js?v=motion1"></script><script defer src="/chat-panel.js?v=roomactions1"></script><script defer src="/ai-watch.js"></script><script defer src="/room-playback.js?v=seats1"></script><script defer src="/vendor/qrcode.js?v=1.4.4"></script><script defer src="/friends.js?v=numeric4"></script>
 </head>
 <body class="friends">
   <header><a class="brand" href="/"><span class="brandmark">13</span><span>무거운 13<small>HEAVY THIRTEEN</small></span></a>
@@ -18,8 +18,9 @@
         <div id="roomSize"><label for="capacity">총 플레이 인원 · 방장 포함</label>
           <select id="capacity"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option><option value="5">5명</option><option value="6">6명</option><option value="7" selected>7명</option><option value="8">8명</option><option value="9">9명</option><option value="10">10명</option></select></div>
         <button class="primary" id="create" type="submit">새 방 만들기 <span>＋</span></button>
-        <label for="roomCode">초대받은 방 코드</label><input id="roomCode" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="6" placeholder="6자리 코드">
+        <label for="roomCode">초대받은 방 코드</label><input id="roomCode" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="6" inputmode="numeric" placeholder="숫자 4자리 코드">
         <button class="secondary" id="join" type="submit" formnovalidate>코드로 입장</button>
+        <button class="quiet" type="button" id="legacyCode">기존 6자리 코드 입력</button>
         <button class="quiet" type="button" hidden id="resume">이전 방으로 돌아가기</button>
       </form>
     </section>

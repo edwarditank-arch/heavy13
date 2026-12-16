@@ -3,8 +3,7 @@
   const $ = selector => document.querySelector(selector);
   const colors = {red:'빨강',green:'초록',blue:'파랑',rainbow:'레인보우'};
   const pileColors = ['red','green','blue'];
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const validCode = /^[A-HJ-NP-Z2-9]{6}$/;
+  const validCode = /^(?:[0-9]{4}|[A-HJ-NP-Z2-9]{6})$/;
   const api = 'https://mybanmespeirddniashf.supabase.co/functions/v1/heavy13-rooms';
   const inviteCode = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
   const recentKey = 'heavy13.recentRoom';
@@ -20,7 +19,11 @@
   }
   const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const say = message => { $('#notice').textContent = message; };
-  const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>alphabet[b%alphabet.length]).join('');
+  const makeCode = () => {
+    const value = new Uint16Array(1);
+    do { crypto.getRandomValues(value); } while (value[0] >= 63000);
+    return String(1000 + value[0] % 9000);
+  };
   const makeToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
   const total = a => a.reduce((n,x)=>n+x,0);
   const btn = (action,text,klass='primary',disabled=false) => '<button class="'+klass+'" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
@@ -114,13 +117,32 @@
   async function enter(action,roomCode,restoreOnly=false) {
     if(busy)return;
     const name=restoreOnly?'':$('#nickname').value.trim();
-    if(!validCode.test(roomCode)){say('영문과 숫자로 된 6자리 방 코드를 입력해 주세요.');return;}
-    busy=true;code=roomCode;token=read(localKey(code)) || makeToken();
-    write(localKey(code),token);
+    if(!validCode.test(roomCode)){say('숫자 4자리 방 코드를 입력해 주세요.');return;}
+    busy=true;code=roomCode;
+    if(action!=='create') {
+      token=read(localKey(code)) || makeToken();
+      write(localKey(code),token);
+    }
     let needsName=false;
     const form=$('#entryForm');for(const el of form.elements)el.disabled=true;
     try {
-      const data=await request(action,action==='create' ? {name,capacity:Number($('#capacity').value)} : {name});
+      let data;
+      if(action==='create'){
+        // Never resume another game when a newly generated number is already taken.
+        for(let attempt=0;attempt<20;attempt++){
+          if(attempt)code=makeCode();
+          token=makeToken();
+          try {
+            data=await request('create',{name,capacity:Number($('#capacity').value)});
+            write(localKey(code),token);
+            break;
+          } catch(error) {
+            if(error.status===409 && attempt<19)continue;
+            if(!error.status && !read(localKey(code)))write(localKey(code),token);
+            throw error;
+          }
+        }
+      }else data=await request(action,{name});
       if(data.needsName){
         needsName=true;
         say('닉네임을 확인하고 입장해 주세요. 게임이 시작된 방에는 관전자로 들어갑니다.');
@@ -268,6 +290,13 @@
     enter(join?'join':'create',join?$('#roomCode').value.trim().toUpperCase():makeCode());
   });
   $('#roomCode').addEventListener('input',e=>{e.target.value=e.target.value.trim().toUpperCase();});
+  $('#legacyCode').onclick=()=>{
+    const input=$('#roomCode'), legacy=input.inputMode==='numeric';
+    input.inputMode=legacy?'text':'numeric';
+    input.placeholder=legacy?'기존 6자리 코드':'숫자 4자리 코드';
+    $('#legacyCode').textContent=legacy?'숫자 4자리 코드 입력':'기존 6자리 코드 입력';
+    input.focus();
+  };
   $('#resume').onclick=()=>enter('read',read(recentKey));
   function inviteUrl(){
     const link=new URL(location.pathname,location.origin);link.searchParams.set('room',code);
